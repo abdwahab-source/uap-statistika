@@ -1,0 +1,352 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Dashboard Pengumpulan Ujian Praktikum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] },
+          colors: {
+            forest: { 50: '#EEF6EA', 100: '#DCEBD5', 200: '#BBD8AF', 500: '#4C9A4F', 600: '#3E8E41', 700: '#2F6F36', 900: '#1F4D2B' },
+            gold: { 400: '#F2B134' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @media (prefers-reduced-motion: reduce) { .animate-spin { animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen bg-forest-50 font-sans text-slate-800 antialiased">
+
+  <!-- ================= LOGIN ================= -->
+  <div id="login" class="fixed inset-0 z-50 flex items-center justify-center bg-forest-900 p-4">
+    <form id="loginForm" class="w-full max-w-sm rounded-2xl bg-white p-6 shadow-xl">
+      <h1 class="text-xl font-extrabold text-forest-900">Dashboard dosen / asisten</h1>
+      <p class="mt-1 text-sm text-slate-500">Masukkan password untuk melihat rekap pengumpulan.</p>
+      <label for="pw" class="mt-5 block text-sm font-semibold">Password</label>
+      <input id="pw" type="password" autocomplete="current-password" required
+             class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 outline-none transition focus:border-forest-600 focus:ring-2 focus:ring-forest-200">
+      <p id="loginErr" class="mt-2 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+      <button id="loginBtn" type="submit"
+              class="mt-4 w-full rounded-xl bg-forest-900 px-4 py-3 font-bold text-white transition hover:bg-forest-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-forest-200 disabled:opacity-60">
+        Masuk
+      </button>
+    </form>
+  </div>
+
+  <!-- ================= APLIKASI ================= -->
+  <div id="app" class="hidden">
+    <header class="bg-forest-900 text-white">
+      <div class="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-3 px-4 py-5">
+        <div>
+          <h1 class="text-xl font-extrabold sm:text-2xl">Rekap Pengumpulan Ujian Praktikum</h1>
+          <p id="updated" class="mt-0.5 text-xs text-forest-100">Belum dimuat</p>
+        </div>
+        <div class="flex flex-wrap gap-2">
+          <button id="btnRefresh" type="button" class="inline-flex items-center gap-2 rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">
+            <svg id="refIcon" class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/></svg>
+            Muat ulang
+          </button>
+          <button id="btnCsv" type="button" class="rounded-lg bg-white/10 px-3 py-2 text-sm font-semibold transition hover:bg-white/20 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">Ekspor CSV</button>
+          <button id="btnXlsx" type="button" class="rounded-lg bg-gold-400 px-3 py-2 text-sm font-bold text-forest-900 transition hover:brightness-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">Ekspor Excel</button>
+          <button id="btnLogout" type="button" class="rounded-lg px-3 py-2 text-sm font-semibold text-forest-100 transition hover:bg-white/10 focus:outline-none focus-visible:ring-2 focus-visible:ring-white">Keluar</button>
+        </div>
+      </div>
+      <div class="h-1 bg-gold-400"></div>
+    </header>
+
+    <main class="mx-auto max-w-7xl px-4 py-6">
+
+      <div id="loadErr" class="mb-4 hidden rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700"></div>
+
+      <!-- Kartu ringkasan -->
+      <section class="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Ringkasan">
+        <div class="rounded-2xl bg-white p-4 ring-1 ring-forest-100">
+          <p class="text-sm text-slate-500">Total peserta</p>
+          <p id="cTotal" class="mt-1 text-3xl font-extrabold text-slate-800">–</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 ring-1 ring-forest-100">
+          <p class="text-sm text-slate-500">Sudah mengumpulkan</p>
+          <p id="cSudah" class="mt-1 text-3xl font-extrabold text-forest-600">–</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 ring-1 ring-forest-100">
+          <p class="text-sm text-slate-500">Belum mengumpulkan</p>
+          <p id="cBelum" class="mt-1 text-3xl font-extrabold text-red-600">–</p>
+        </div>
+        <div class="rounded-2xl bg-white p-4 ring-1 ring-forest-100">
+          <p class="text-sm text-slate-500">Progres</p>
+          <p id="cPersen" class="mt-1 text-3xl font-extrabold text-forest-900">–</p>
+          <div class="mt-2 h-2 overflow-hidden rounded-full bg-forest-100" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-label="Persentase progres">
+            <div id="cBar" class="h-full rounded-full bg-forest-600 transition-all duration-500" style="width:0%"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Filter -->
+      <section class="mt-6 rounded-2xl bg-white p-4 ring-1 ring-forest-100">
+        <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div id="tabs" class="inline-flex w-full rounded-xl bg-forest-50 p-1 lg:w-auto" role="tablist" aria-label="Filter status">
+            <button type="button" role="tab" data-status="semua"  class="tab flex-1 rounded-lg px-3 py-2 text-sm font-semibold lg:flex-none">Semua <span class="ml-1 text-xs" data-count="semua"></span></button>
+            <button type="button" role="tab" data-status="Sudah"  class="tab flex-1 rounded-lg px-3 py-2 text-sm font-semibold lg:flex-none">Sudah <span class="ml-1 text-xs" data-count="Sudah"></span></button>
+            <button type="button" role="tab" data-status="Belum"  class="tab flex-1 rounded-lg px-3 py-2 text-sm font-semibold lg:flex-none">Belum <span class="ml-1 text-xs" data-count="Belum"></span></button>
+          </div>
+          <div class="flex flex-col gap-3 sm:flex-row lg:w-auto">
+            <select id="fKelas" aria-label="Filter kelas"
+                    class="rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-200">
+              <option value="">Semua kelas</option>
+            </select>
+            <input id="fCari" type="search" placeholder="Cari nama atau NIM" aria-label="Cari nama atau NIM"
+                   class="w-full rounded-lg border border-slate-300 px-3 py-2.5 text-sm outline-none focus:border-forest-600 focus:ring-2 focus:ring-forest-200 sm:w-64">
+          </div>
+        </div>
+        <p id="info" class="mt-3 text-xs text-slate-500"></p>
+      </section>
+
+      <!-- Tabel -->
+      <section class="mt-4 overflow-hidden rounded-2xl bg-white ring-1 ring-forest-100">
+        <div class="overflow-x-auto">
+          <table class="min-w-full text-sm">
+            <thead class="bg-forest-50 text-left text-slate-600">
+              <tr>
+                <th class="px-4 py-3 font-semibold">No</th>
+                <th class="px-4 py-3 font-semibold">NIM</th>
+                <th class="px-4 py-3 font-semibold">Nama lengkap</th>
+                <th class="px-4 py-3 font-semibold">Kelas</th>
+                <th class="px-4 py-3 font-semibold">Status</th>
+                <th class="px-4 py-3 font-semibold">Waktu submit</th>
+                <th class="px-4 py-3 font-semibold">Folder</th>
+              </tr>
+            </thead>
+            <tbody id="tbody" class="divide-y divide-forest-50"></tbody>
+          </table>
+        </div>
+        <div id="empty" class="hidden px-4 py-10 text-center text-sm text-slate-500"></div>
+      </section>
+    </main>
+  </div>
+
+<script>
+  // =====================================================================
+  //  KONFIGURASI  -  GANTI DENGAN URL WEB APP APPS SCRIPT ANDA (/exec)
+  // =====================================================================
+  const API_URL = 'PASTE_URL_WEB_APP_DI_SINI';
+
+  // =====================================================================
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  let password = sessionStorage.getItem('dash_pw') || '';
+  let DATA = [];
+  let filterStatus = 'semua';
+
+  const fmtWaktu = (iso) => {
+    if (!iso) return '–';
+    const d = new Date(iso);
+    if (isNaN(d)) return '–';
+    return d.toLocaleString('id-ID', { timeZone: 'Asia/Jakarta', day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).replace(/\./g, ':') + ' WIB';
+  };
+
+  // ---------- Muat data ----------
+  async function fetchRekap(pw) {
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) {
+      throw new Error('URL Web App belum diisi. Ganti nilai API_URL di dashboard.html.');
+    }
+    const url = API_URL + (API_URL.includes('?') ? '&' : '?') + 'action=rekap&password=' + encodeURIComponent(pw);
+    let res;
+    try { res = await fetch(url); } catch (e) { throw new Error('Tidak dapat terhubung ke server. Periksa internet Anda.'); }
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch (e) { throw new Error('Respons server tidak terbaca. Pastikan Web App sudah di-deploy dengan akses "Anyone".'); }
+    if (!data.ok) { const err = new Error(data.error || 'Gagal memuat data.'); err.auth = data.auth === false; throw err; }
+    return data;
+  }
+
+  async function load() {
+    $('refIcon').classList.add('animate-spin');
+    $('btnRefresh').disabled = true;
+    $('loadErr').classList.add('hidden');
+    try {
+      const r = await fetchRekap(password);
+      DATA = r.data || [];
+      $('updated').textContent = 'Diperbarui ' + fmtWaktu(r.diperbarui);
+      fillKelas();
+      render();
+    } catch (err) {
+      if (err.auth) { logout('Password salah.'); return; }
+      $('loadErr').textContent = err.message;
+      $('loadErr').classList.remove('hidden');
+    } finally {
+      $('refIcon').classList.remove('animate-spin');
+      $('btnRefresh').disabled = false;
+    }
+  }
+
+  // ---------- Login ----------
+  $('loginForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const pw = $('pw').value;
+    $('loginErr').classList.add('hidden');
+    $('loginBtn').disabled = true; $('loginBtn').textContent = 'Memeriksa…';
+    try {
+      const r = await fetchRekap(pw);
+      password = pw;
+      sessionStorage.setItem('dash_pw', pw);
+      DATA = r.data || [];
+      enterApp();
+      $('updated').textContent = 'Diperbarui ' + fmtWaktu(r.diperbarui);
+      fillKelas();
+      render();
+    } catch (err) {
+      $('loginErr').textContent = err.auth ? 'Password salah.' : err.message;
+      $('loginErr').classList.remove('hidden');
+    } finally {
+      $('loginBtn').disabled = false; $('loginBtn').textContent = 'Masuk';
+    }
+  });
+
+  function enterApp() { $('login').classList.add('hidden'); $('app').classList.remove('hidden'); }
+  function logout(msg) {
+    sessionStorage.removeItem('dash_pw');
+    password = ''; DATA = [];
+    $('pw').value = '';
+    $('app').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    if (msg) { $('loginErr').textContent = msg; $('loginErr').classList.remove('hidden'); }
+  }
+  $('btnLogout').addEventListener('click', () => logout());
+
+  // Masuk otomatis jika sesi masih menyimpan password
+  if (password) { enterApp(); load(); }
+
+  // ---------- Filter ----------
+  function fillKelas() {
+    const sel = $('fKelas'), cur = sel.value;
+    const kelas = [...new Set(DATA.map((d) => d.kelas).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'id', { numeric: true }));
+    sel.innerHTML = '<option value="">Semua kelas</option>' + kelas.map((k) => `<option value="${esc(k)}">${esc(k)}</option>`).join('');
+    sel.value = kelas.includes(cur) ? cur : '';
+  }
+
+  function matchBase(d) {
+    const q = $('fCari').value.trim().toLowerCase();
+    const k = $('fKelas').value;
+    if (k && d.kelas !== k) return false;
+    if (q && !(d.nim.toLowerCase().includes(q) || d.nama.toLowerCase().includes(q))) return false;
+    return true;
+  }
+  const filtered = () => DATA.filter((d) => matchBase(d) && (filterStatus === 'semua' || d.status === filterStatus));
+
+  $('fCari').addEventListener('input', render);
+  $('fKelas').addEventListener('change', render);
+  $('tabs').addEventListener('click', (e) => {
+    const b = e.target.closest('[data-status]');
+    if (!b) return;
+    filterStatus = b.dataset.status;
+    render();
+  });
+
+  // ---------- Tampilan ----------
+  function render() {
+    // Kartu ringkasan (seluruh peserta)
+    const total = DATA.length;
+    const sudah = DATA.filter((d) => d.status === 'Sudah').length;
+    const belum = total - sudah;
+    const persen = total ? Math.round(sudah / total * 1000) / 10 : 0;
+    $('cTotal').textContent = total;
+    $('cSudah').textContent = sudah;
+    $('cBelum').textContent = belum;
+    $('cPersen').textContent = persen.toString().replace('.', ',') + '%';
+    $('cBar').style.width = persen + '%';
+    $('cBar').parentElement.setAttribute('aria-valuenow', persen);
+
+    // Tab (jumlah mengikuti pencarian & kelas)
+    const base = DATA.filter(matchBase);
+    const cnt = { semua: base.length, Sudah: base.filter((d) => d.status === 'Sudah').length, Belum: base.filter((d) => d.status === 'Belum').length };
+    document.querySelectorAll('#tabs .tab').forEach((b) => {
+      const on = b.dataset.status === filterStatus;
+      b.className = 'tab flex-1 rounded-lg px-3 py-2 text-sm font-semibold lg:flex-none transition ' +
+        (on ? 'bg-forest-900 text-white shadow-sm' : 'text-slate-600 hover:bg-white');
+      b.setAttribute('aria-selected', on);
+      b.querySelector('[data-count]').textContent = '(' + cnt[b.dataset.status] + ')';
+    });
+
+    // Tabel
+    const rows = filtered();
+    $('tbody').innerHTML = rows.map((d, i) => {
+      const ok = d.status === 'Sudah';
+      const badge = ok
+        ? '<span class="inline-flex items-center rounded-full bg-forest-100 px-2.5 py-1 text-xs font-bold text-forest-700">Sudah</span>'
+        : '<span class="inline-flex items-center rounded-full bg-red-100 px-2.5 py-1 text-xs font-bold text-red-700">Belum</span>';
+      const ulang = ok && d.jumlahKirim > 1 ? `<span class="ml-1 text-xs text-slate-500" title="Jumlah pengiriman">(${d.jumlahKirim}×)</span>` : '';
+      const folder = ok && d.folderUrl
+        ? `<a href="${esc(d.folderUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center rounded-lg bg-forest-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-forest-700 focus:outline-none focus-visible:ring-2 focus-visible:ring-forest-200">Buka folder Drive</a>`
+        : '<span class="text-slate-300">–</span>';
+      return `<tr class="hover:bg-forest-50/50">
+        <td class="px-4 py-3 text-slate-500">${i + 1}</td>
+        <td class="whitespace-nowrap px-4 py-3 font-mono text-[13px]">${esc(d.nim)}</td>
+        <td class="px-4 py-3 font-medium">${esc(d.nama)}</td>
+        <td class="whitespace-nowrap px-4 py-3">${esc(d.kelas || '–')}</td>
+        <td class="whitespace-nowrap px-4 py-3">${badge}${ulang}</td>
+        <td class="whitespace-nowrap px-4 py-3 text-slate-600">${fmtWaktu(d.waktu)}</td>
+        <td class="whitespace-nowrap px-4 py-3">${folder}</td>
+      </tr>`;
+    }).join('');
+
+    const empty = $('empty');
+    if (!rows.length) {
+      empty.textContent = total ? 'Tidak ada data yang cocok. Ubah kata kunci atau filter.' : 'Belum ada peserta. Isi sheet Daftar_Mahasiswa lalu muat ulang.';
+      empty.classList.remove('hidden');
+    } else empty.classList.add('hidden');
+    $('info').textContent = 'Menampilkan ' + rows.length + ' dari ' + total + ' peserta. Ekspor mengikuti tampilan yang sedang difilter.';
+  }
+
+  $('btnRefresh').addEventListener('click', load);
+
+  // ---------- Ekspor ----------
+  const HEAD = ['No', 'NIM', 'Nama Lengkap', 'Kelas', 'Status', 'Waktu Submit (WIB)', 'Jumlah Pengiriman', 'Link Folder Drive'];
+  const toRow = (d, i) => [i + 1, d.nim, d.nama, d.kelas || '', d.status, d.waktu ? fmtWaktu(d.waktu).replace(' WIB', '') : '', d.jumlahKirim || 0, d.folderUrl || ''];
+  const stamp = () => { const n = new Date(); const p = (x) => String(x).padStart(2, '0'); return n.getFullYear() + p(n.getMonth() + 1) + p(n.getDate()) + '_' + p(n.getHours()) + p(n.getMinutes()); };
+
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  }
+
+  $('btnCsv').addEventListener('click', () => {
+    const rows = filtered().map(toRow);
+    if (!rows.length) return alert('Tidak ada data untuk diekspor.');
+    const cell = (v, idx) => {
+      let s = String(v == null ? '' : v);
+      if (idx === 1) return '="' + s.replace(/"/g, '""') + '"';   // NIM tetap teks di Excel
+      return /[;"\n,]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+    };
+    const lines = [HEAD.join(';')].concat(rows.map((r) => r.map(cell).join(';')));
+    download(new Blob(['\uFEFF' + lines.join('\r\n')], { type: 'text/csv;charset=utf-8;' }), 'rekap_pengumpulan_' + stamp() + '.csv');
+  });
+
+  $('btnXlsx').addEventListener('click', () => {
+    if (typeof XLSX === 'undefined') return alert('Pustaka Excel gagal dimuat. Periksa koneksi internet lalu muat ulang halaman, atau gunakan Ekspor CSV.');
+    const rows = filtered().map(toRow);
+    if (!rows.length) return alert('Tidak ada data untuk diekspor.');
+    const ws = XLSX.utils.aoa_to_sheet([HEAD].concat(rows));
+    ws['!cols'] = [{ wch: 5 }, { wch: 16 }, { wch: 30 }, { wch: 10 }, { wch: 9 }, { wch: 20 }, { wch: 10 }, { wch: 50 }];
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Rekap');
+    XLSX.writeFile(wb, 'rekap_pengumpulan_' + stamp() + '.xlsx');
+  });
+</script>
+</body>
+</html>

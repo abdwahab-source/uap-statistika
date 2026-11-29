@@ -1,0 +1,385 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Kumpulkan Ujian Praktikum</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['"Plus Jakarta Sans"', 'system-ui', 'sans-serif'] },
+          colors: {
+            forest: { 50: '#EEF6EA', 100: '#DCEBD5', 200: '#BBD8AF', 500: '#4C9A4F', 600: '#3E8E41', 700: '#2F6F36', 900: '#1F4D2B' },
+            gold: { 400: '#F2B134', 500: '#E09B14' }
+          }
+        }
+      }
+    }
+  </script>
+  <style>
+    @keyframes indet { 0% { transform: translateX(-100%); } 100% { transform: translateX(350%); } }
+    .indet { animation: indet 1.3s ease-in-out infinite; }
+    @media (prefers-reduced-motion: reduce) { .indet { animation: none; } .animate-spin { animation: none; } }
+  </style>
+</head>
+<body class="min-h-screen bg-forest-50 font-sans text-slate-800 antialiased">
+
+  <!-- Peringatan jika URL Web App belum diisi -->
+  <div id="cfgWarn" class="hidden bg-amber-100 px-4 py-2 text-center text-sm text-amber-900">
+    URL Web App belum diisi. Buka index.html lalu ganti nilai <code class="font-semibold">API_URL</code>.
+  </div>
+
+  <header class="bg-forest-900 text-white">
+    <div class="mx-auto max-w-2xl px-4 py-8 sm:py-10">
+      <h1 class="text-2xl font-extrabold leading-tight sm:text-3xl">Kumpulkan Ujian Praktikum</h1>
+      <p class="mt-2 max-w-xl text-sm leading-relaxed text-forest-100 sm:text-base">
+        Isi identitas, unggah keempat file, lalu tekan Kirim. Jika salah kirim, kirim ulang dengan
+        NIM yang sama: file lama akan diganti.
+      </p>
+    </div>
+    <div class="h-1 bg-gold-400"></div>
+  </header>
+
+  <main class="mx-auto max-w-2xl px-4 py-6 sm:py-8">
+    <form id="form" novalidate class="space-y-6 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-forest-100 sm:p-8">
+
+      <section class="space-y-4">
+        <h2 class="text-lg font-bold text-forest-900">Identitas</h2>
+
+        <div>
+          <label for="nama" class="block text-sm font-semibold">Nama lengkap <span class="text-red-600">*</span></label>
+          <input id="nama" type="text" autocomplete="name" placeholder="Contoh: Budi Santoso"
+                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-forest-600 focus:ring-2 focus:ring-forest-200">
+          <p id="err-nama" class="mt-1 hidden text-xs text-red-600"></p>
+        </div>
+
+        <div>
+          <label for="nim" class="block text-sm font-semibold">NIM <span class="text-red-600">*</span></label>
+          <input id="nim" type="text" inputmode="numeric" autocomplete="off" maxlength="20" placeholder="Contoh: 210411100123"
+                 class="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2.5 text-base outline-none transition focus:border-forest-600 focus:ring-2 focus:ring-forest-200">
+          <p class="mt-1 text-xs text-slate-500">Hanya angka.</p>
+          <p id="err-nim" class="mt-1 hidden text-xs text-red-600"></p>
+        </div>
+      </section>
+
+      <section class="space-y-4">
+        <div>
+          <h2 class="text-lg font-bold text-forest-900">Berkas jawaban</h2>
+          <p class="text-sm text-slate-500">Keempat berkas wajib diunggah. Maksimal <span id="maxMbLabel">10</span> MB per berkas.</p>
+        </div>
+        <div id="fileFields" class="space-y-4"></div>
+      </section>
+
+      <div>
+        <button id="btnSubmit" type="submit"
+                class="w-full rounded-xl bg-forest-900 px-5 py-3.5 text-base font-bold text-white transition hover:bg-forest-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-forest-200 disabled:cursor-not-allowed disabled:opacity-60">
+          Kirim jawaban
+        </button>
+        <p id="formErr" class="mt-3 hidden rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700"></p>
+      </div>
+    </form>
+
+    <p class="mt-6 text-center text-xs text-slate-500">
+      Pastikan koneksi internet stabil sampai muncul pesan berhasil. Jangan tutup halaman saat berkas diunggah.
+    </p>
+  </main>
+
+  <!-- Overlay progres / hasil -->
+  <div id="overlay" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-900/60 p-4" role="dialog" aria-modal="true" aria-labelledby="ovTitle">
+    <div class="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl">
+
+      <!-- Tahap proses -->
+      <div id="ovProgress">
+        <div class="flex items-center gap-3">
+          <svg class="h-6 w-6 animate-spin text-forest-600" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <circle cx="12" cy="12" r="10" stroke="currentColor" stroke-width="3" class="opacity-25"/>
+            <path d="M22 12a10 10 0 0 0-10-10" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+          </svg>
+          <h3 id="ovTitle" class="text-lg font-bold text-forest-900">Mengirim berkas…</h3>
+        </div>
+        <p class="mt-1 text-sm text-slate-500">Jangan tutup atau muat ulang halaman ini.</p>
+
+        <div class="mt-4 h-2 overflow-hidden rounded-full bg-forest-100" aria-hidden="true">
+          <div id="barFill" class="relative h-full rounded-full bg-forest-600 transition-all duration-500" style="width:0%"></div>
+        </div>
+        <p id="barText" class="mt-1 text-right text-xs font-medium text-slate-500">0 dari 5 langkah</p>
+
+        <ul id="steps" class="mt-3 space-y-2 text-sm"></ul>
+      </div>
+
+      <!-- Hasil -->
+      <div id="ovResult" class="hidden text-center">
+        <div id="resIcon" class="mx-auto flex h-14 w-14 items-center justify-center rounded-full"></div>
+        <h3 id="resTitle" class="mt-4 text-xl font-bold"></h3>
+        <p id="resMsg" class="mt-2 text-sm leading-relaxed text-slate-600"></p>
+        <div id="resMeta" class="mt-4 hidden rounded-xl bg-forest-50 px-4 py-3 text-left text-sm"></div>
+        <button id="resBtn" type="button"
+                class="mt-5 w-full rounded-xl bg-forest-900 px-4 py-3 font-bold text-white transition hover:bg-forest-700 focus:outline-none focus-visible:ring-4 focus-visible:ring-forest-200"></button>
+      </div>
+    </div>
+  </div>
+
+<script>
+  // =====================================================================
+  //  KONFIGURASI  -  GANTI API_URL DENGAN URL WEB APP APPS SCRIPT ANDA
+  //  (berakhiran /exec)
+  // =====================================================================
+  const API_URL = 'PASTE_URL_WEB_APP_DI_SINI';
+  const MAX_MB = 10;
+
+  // Kunci (key) harus sama dengan FILE_TYPES di Code.gs
+  const FILES = [
+    { key: 'word',  label: 'Laporan Word',  exts: ['doc', 'docx'], hint: '.doc atau .docx' },
+    { key: 'excel', label: 'Data Excel',    exts: ['xls', 'xlsx'], hint: '.xls atau .xlsx' },
+    { key: 'sav',   label: 'Data SPSS',     exts: ['sav'],         hint: '.sav' },
+    { key: 'spv',   label: 'Output SPSS',   exts: ['spv'],         hint: '.spv' }
+  ];
+
+  // =====================================================================
+  const $ = (id) => document.getElementById(id);
+  const MAX_BYTES = MAX_MB * 1024 * 1024;
+  const selected = {};      // key -> File
+  let uploading = false;
+
+  $('maxMbLabel').textContent = MAX_MB;
+  if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) $('cfgWarn').classList.remove('hidden');
+
+  // ---------- Bangun kolom unggah ----------
+  FILES.forEach((f) => {
+    const wrap = document.createElement('div');
+    wrap.innerHTML = `
+      <span class="block text-sm font-semibold">${f.label} <span class="text-red-600">*</span></span>
+      <label for="file-${f.key}" id="drop-${f.key}"
+             class="mt-1 flex cursor-pointer items-center gap-3 rounded-xl border-2 border-dashed border-slate-300 bg-white px-4 py-3 transition hover:border-forest-500 hover:bg-forest-50 focus-within:ring-2 focus-within:ring-forest-200">
+        <span id="ico-${f.key}" class="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-forest-50 text-forest-700">
+          <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="M17 8l-5-5-5 5"/><path d="M12 3v12"/></svg>
+        </span>
+        <span class="min-w-0 flex-1">
+          <span id="name-${f.key}" class="block truncate text-sm font-medium text-slate-700">Pilih berkas (${f.hint})</span>
+          <span id="size-${f.key}" class="block text-xs text-slate-500">Maksimal ${MAX_MB} MB</span>
+        </span>
+        <span class="shrink-0 rounded-lg bg-forest-900 px-3 py-1.5 text-xs font-semibold text-white">Pilih</span>
+        <input id="file-${f.key}" type="file" class="sr-only" accept="${f.exts.map((e) => '.' + e).join(',')}">
+      </label>
+      <p id="err-${f.key}" class="mt-1 hidden text-xs text-red-600"></p>`;
+    $('fileFields').appendChild(wrap);
+    $('file-' + f.key).addEventListener('change', (ev) => onPick(f, ev.target));
+  });
+
+  // ---------- Util ----------
+  const getExt = (n) => { const m = /\.([A-Za-z0-9]+)$/.exec(n || ''); return m ? m[1].toLowerCase() : ''; };
+  const fmtSize = (b) => b < 1048576 ? (b / 1024).toFixed(0) + ' KB' : (b / 1048576).toFixed(2) + ' MB';
+  const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+  function setErr(id, msg) {
+    const el = $('err-' + id);
+    if (msg) { el.textContent = msg; el.classList.remove('hidden'); } else { el.textContent = ''; el.classList.add('hidden'); }
+  }
+
+  function checkFile(f, file) {
+    if (!file) return 'Berkas ini wajib diunggah.';
+    const ext = getExt(file.name);
+    if (!f.exts.includes(ext)) return 'Ekstensi harus ' + f.exts.map((e) => '.' + e).join(' atau ') + '.';
+    if (file.size === 0) return 'Berkas kosong.';
+    if (file.size > MAX_BYTES) return 'Ukuran ' + fmtSize(file.size) + ' melebihi batas ' + MAX_MB + ' MB.';
+    return '';
+  }
+
+  function paintFile(f, file, err) {
+    const drop = $('drop-' + f.key);
+    drop.classList.remove('border-red-400', 'border-forest-600', 'bg-forest-50');
+    if (file && !err) {
+      drop.classList.add('border-forest-600', 'bg-forest-50');
+      $('name-' + f.key).textContent = file.name;
+      $('size-' + f.key).textContent = fmtSize(file.size);
+    } else {
+      $('name-' + f.key).textContent = file ? file.name : 'Pilih berkas (' + f.hint + ')';
+      $('size-' + f.key).textContent = file ? fmtSize(file.size) : 'Maksimal ' + MAX_MB + ' MB';
+      if (err) drop.classList.add('border-red-400');
+    }
+  }
+
+  function onPick(f, input) {
+    const file = input.files && input.files[0];
+    if (!file) { delete selected[f.key]; paintFile(f, null, ''); setErr(f.key, ''); return; }
+    const err = checkFile(f, file);
+    if (err) { delete selected[f.key]; input.value = ''; } else { selected[f.key] = file; }
+    paintFile(f, file, err);
+    setErr(f.key, err);
+  }
+
+  $('nim').addEventListener('input', (e) => { e.target.value = e.target.value.replace(/\D/g, ''); setErr('nim', ''); });
+  $('nama').addEventListener('input', () => setErr('nama', ''));
+
+  function validateAll() {
+    let first = null;
+    const nama = $('nama').value.replace(/\s+/g, ' ').trim();
+    const nim = $('nim').value.trim();
+
+    if (nama.length < 3) { setErr('nama', 'Nama lengkap wajib diisi.'); first = first || $('nama'); } else setErr('nama', '');
+    if (!/^\d{5,20}$/.test(nim)) { setErr('nim', 'NIM wajib diisi dan hanya berisi angka.'); first = first || $('nim'); } else setErr('nim', '');
+
+    FILES.forEach((f) => {
+      const err = checkFile(f, selected[f.key]);
+      setErr(f.key, err);
+      if (err) { paintFile(f, selected[f.key], err); first = first || $('drop-' + f.key); }
+    });
+
+    if (first) first.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    return !first;
+  }
+
+  // ---------- Komunikasi dengan Apps Script ----------
+  function toBase64(file) {
+    return new Promise((resolve, reject) => {
+      const r = new FileReader();
+      r.onload = () => resolve(String(r.result).split(',')[1] || '');
+      r.onerror = () => reject(new Error('Gagal membaca berkas ' + file.name + '.'));
+      r.readAsDataURL(file);
+    });
+  }
+
+  async function callApi(body) {
+    let res;
+    try {
+      // text/plain menghindari preflight CORS yang tidak didukung Apps Script
+      res = await fetch(API_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      });
+    } catch (e) {
+      const err = new Error('Koneksi terputus. Periksa internet Anda lalu coba lagi.');
+      err.retriable = true;
+      throw err;
+    }
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); } catch (e) {
+      throw new Error('Respons server tidak terbaca. Hubungi dosen/asisten (kemungkinan Web App belum di-deploy untuk akses "Anyone").');
+    }
+    if (!data.ok) throw new Error(data.error || 'Server menolak permintaan.');
+    return data;
+  }
+
+  async function withRetry(fn, times) {
+    for (let i = 0; ; i++) {
+      try { return await fn(); }
+      catch (e) { if (!e.retriable || i >= times) throw e; await new Promise((r) => setTimeout(r, 1500 * (i + 1))); }
+    }
+  }
+
+  // ---------- Overlay progres ----------
+  const STEP_LABELS = FILES.map((f) => f.label).concat(['Menyimpan catatan pengumpulan']);
+
+  function renderSteps() {
+    $('steps').innerHTML = STEP_LABELS.map((l, i) => `
+      <li id="st-${i}" class="flex items-center gap-3 text-slate-400">
+        <span id="sti-${i}" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-slate-300 text-xs font-semibold">${i + 1}</span>
+        <span class="flex-1">${esc(l)}</span>
+        <span id="stt-${i}" class="text-xs"></span>
+      </li>`).join('');
+  }
+
+  function setStep(i, state, note) {
+    const li = $('st-' + i), ic = $('sti-' + i), tx = $('stt-' + i);
+    li.className = 'flex items-center gap-3 ' + (state === 'done' ? 'text-slate-700' : state === 'active' ? 'font-semibold text-forest-900' : state === 'fail' ? 'text-red-700' : 'text-slate-400');
+    ic.className = 'flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-xs font-semibold ' +
+      (state === 'done' ? 'bg-forest-600 text-white' : state === 'active' ? 'border-2 border-forest-600 text-forest-700' : state === 'fail' ? 'bg-red-600 text-white' : 'border border-slate-300');
+    ic.textContent = state === 'done' ? '✓' : state === 'fail' ? '!' : String(i + 1);
+    tx.textContent = note || '';
+    const done = document.querySelectorAll('#steps [id^="sti-"].bg-forest-600').length;
+    $('barFill').style.width = (done / STEP_LABELS.length * 100) + '%';
+    $('barText').textContent = done + ' dari ' + STEP_LABELS.length + ' langkah';
+  }
+
+  function showOverlay() {
+    renderSteps();
+    $('barFill').style.width = '0%';
+    $('barText').textContent = '0 dari ' + STEP_LABELS.length + ' langkah';
+    $('ovProgress').classList.remove('hidden');
+    $('ovResult').classList.add('hidden');
+    $('overlay').classList.remove('hidden');
+    $('overlay').classList.add('flex');
+  }
+  function hideOverlay() { $('overlay').classList.add('hidden'); $('overlay').classList.remove('flex'); }
+
+  function showResult(ok, title, msg, meta) {
+    $('ovProgress').classList.add('hidden');
+    $('ovResult').classList.remove('hidden');
+    $('resIcon').className = 'mx-auto flex h-14 w-14 items-center justify-center rounded-full ' + (ok ? 'bg-forest-100 text-forest-700' : 'bg-red-100 text-red-700');
+    $('resIcon').innerHTML = ok
+      ? '<svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>'
+      : '<svg class="h-7 w-7" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></svg>';
+    $('resTitle').textContent = title;
+    $('resTitle').className = 'mt-4 text-xl font-bold ' + (ok ? 'text-forest-900' : 'text-red-700');
+    $('resMsg').textContent = msg;
+    if (meta) { $('resMeta').innerHTML = meta; $('resMeta').classList.remove('hidden'); } else $('resMeta').classList.add('hidden');
+    $('resBtn').textContent = ok ? 'Selesai' : 'Kembali ke formulir';
+    $('resBtn').onclick = () => { hideOverlay(); if (ok) resetForm(); };
+  }
+
+  function resetForm() {
+    $('form').reset();
+    FILES.forEach((f) => { delete selected[f.key]; paintFile(f, null, ''); setErr(f.key, ''); });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
+
+  // ---------- Kirim ----------
+  window.addEventListener('beforeunload', (e) => { if (uploading) { e.preventDefault(); e.returnValue = ''; } });
+
+  $('form').addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    $('formErr').classList.add('hidden');
+    if (uploading) return;
+    if (!validateAll()) return;
+
+    if (!/^https:\/\/script\.google(usercontent)?\.com\//.test(API_URL)) {
+      $('formErr').textContent = 'URL Web App belum dikonfigurasi. Hubungi dosen/asisten.';
+      $('formErr').classList.remove('hidden');
+      return;
+    }
+
+    const nama = $('nama').value.replace(/\s+/g, ' ').trim();
+    const nim = $('nim').value.trim();
+
+    uploading = true;
+    $('btnSubmit').disabled = true;
+    showOverlay();
+    let stepNow = 0;
+
+    try {
+      for (let i = 0; i < FILES.length; i++) {
+        stepNow = i;
+        const f = FILES[i], file = selected[f.key];
+        setStep(i, 'active', 'Mengunggah ' + fmtSize(file.size));
+        const data = await toBase64(file);
+        await withRetry(() => callApi({ action: 'upload', nim, nama, files: [{ key: f.key, filename: file.name, data }] }), 2);
+        setStep(i, 'done', 'Selesai');
+      }
+      stepNow = FILES.length;
+      setStep(stepNow, 'active', '');
+      const r = await withRetry(() => callApi({ action: 'finalize', nim, nama }), 2);
+      setStep(stepNow, 'done', '');
+
+      showResult(true, 'Jawaban berhasil dikirim',
+        'Keempat berkas sudah tersimpan. Simpan tangkapan layar ini sebagai bukti. Jika perlu mengganti berkas, kirim ulang dengan NIM yang sama.',
+        `<p><span class="text-slate-500">Nama</span><br><span class="font-semibold">${esc(nama)}</span></p>
+         <p class="mt-2"><span class="text-slate-500">NIM</span><br><span class="font-semibold">${esc(nim)}</span></p>
+         <p class="mt-2"><span class="text-slate-500">Waktu tercatat (WIB)</span><br><span class="font-semibold">${esc(r.timestamp || '')}</span></p>`);
+    } catch (err) {
+      setStep(stepNow, 'fail', 'Gagal');
+      showResult(false, 'Pengiriman gagal', err.message + ' Data yang sudah Anda isi tidak hilang, silakan coba kirim lagi.', null);
+    } finally {
+      uploading = false;
+      $('btnSubmit').disabled = false;
+    }
+  });
+</script>
+</body>
+</html>
